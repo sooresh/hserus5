@@ -5,419 +5,453 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>hserus5</title>
     <style>
-        :root {
-            --bg-color: #0b0e11;
-            --card-bg: #181a20;
-            --text-main: #eaecef;
-            --text-muted: #848e9c;
-            --primary: #fcd535;
-            --primary-hover: #e0bd2e;
-            --green: #0ecb81;
-            --red: #f6465d;
-            --border: #2b3139;
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
+            background-color: #12161c;
+            color: #eaecef;
             padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
         }
 
         .container {
-            background-color: var(--card-bg);
-            padding: 24px;
-            border-radius: 8px;
-            width: 100%;
-            max-width: 1000px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            max-width: 1100px;
+            margin: 0 auto;
         }
 
-        .header-title {
+        header {
             display: flex;
-            align-items: center;
             justify-content: space-between;
+            align-items: center;
             margin-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 12px;
+            background-color: #1e2329;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
         }
 
-        h1 { margin: 0; font-size: 20px; font-weight: 600; }
-
-        .badge {
-            background-color: var(--border);
-            color: var(--primary);
-            font-size: 12px;
-            padding: 4px 8px;
-            border-radius: 4px;
+        h1 {
+            font-size: 1.4rem;
+            color: #f0b90b;
         }
 
         .controls {
             display: flex;
-            gap: 16px;
+            gap: 15px;
             align-items: center;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
         }
 
-        select {
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            border: 1px solid var(--border);
-            padding: 9px 12px;
-            font-size: 14px;
+        label {
+            font-size: 0.9rem;
+            color: #848e9c;
+        }
+
+        select, button {
+            background-color: #2b313a;
+            color: #eaecef;
+            border: 1px solid #474d57;
+            padding: 8px 12px;
             border-radius: 4px;
             cursor: pointer;
             outline: none;
+            font-size: 0.9rem;
         }
 
-        select:focus {
-            border-color: var(--primary);
+        select:focus, button:hover {
+            border-color: #f0b90b;
         }
 
         button {
-            background-color: var(--primary);
+            background-color: #f0b90b;
             color: #000;
-            border: none;
-            padding: 10px 20px;
-            font-size: 14px;
-            font-weight: 600;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            white-space: nowrap;
+            font-weight: bold;
+            transition: background 0.2s;
         }
 
-        button:hover { background-color: var(--primary-hover); }
-        button:disabled { background-color: var(--text-muted); cursor: not-allowed; opacity: 0.6; }
+        button:hover {
+            background-color: #d8a407;
+        }
 
-        .progress-wrapper {
-            flex-grow: 1;
+        button:disabled {
+            background-color: #474d57;
+            color: #848e9c;
+            cursor: not-allowed;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            margin-bottom: 20px;
+            background-color: #1e2329;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .progress-info {
             display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 250px;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            color: #848e9c;
         }
-
-        .progress-text { font-size: 13px; color: var(--text-muted); }
 
         .progress-bar-bg {
             width: 100%;
-            background-color: var(--border);
+            height: 8px;
+            background-color: #2b313a;
             border-radius: 4px;
-            height: 10px;
             overflow: hidden;
         }
 
         .progress-bar-fill {
             height: 100%;
-            background-color: var(--primary);
             width: 0%;
-            transition: width 0.15s ease-in-out;
+            background-color: #f0b90b;
+            transition: width 0.2s ease;
         }
 
-        .table-responsive { overflow-x: auto; }
+        /* Table */
+        .table-container {
+            background-color: #1e2329;
+            border-radius: 8px;
+            overflow-x: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13px;
-            margin-top: 10px;
+            text-align: left;
         }
 
         th, td {
-            padding: 12px 10px;
-            text-align: right;
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid #2b313a;
+            font-size: 0.9rem;
         }
 
-        th:first-child, td:first-child { text-align: left; }
-        th { color: var(--text-muted); font-weight: 500; }
-
-        .sortable {
+        th {
+            background-color: #181a20;
+            color: #848e9c;
+            font-weight: 600;
             cursor: pointer;
             user-select: none;
-            transition: color 0.15s;
         }
 
-        .sortable:hover { color: var(--text-main); }
-        .sort-icon { font-size: 11px; margin-left: 3px; color: var(--primary); }
+        th:hover {
+            color: #f0b90b;
+        }
 
-        .green { color: var(--green); font-weight: 600; }
-        .red { color: var(--red); font-weight: 600; }
-        .muted { color: var(--text-muted); }
-        .empty-state { text-align: center; color: var(--text-muted); padding: 30px; }
+        tr:hover {
+            background-color: #2b313a;
+        }
+
+        .text-green { color: #0ecb81; }
+        .text-red { color: #f6465d; }
+        .badge-true {
+            background-color: rgba(14, 203, 129, 0.15);
+            color: #0ecb81;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .badge-false {
+            background-color: rgba(246, 70, 93, 0.15);
+            color: #f6465d;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #848e9c;
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <div class="header-title">
+    <header>
         <h1>hserus5</h1>
-        <span class="badge">hserus5</span>
-    </div>
-    
-    <div class="controls">
-        <label for="timeframeSelect" style="font-size: 14px; color: var(--text-muted);">Timeframe:</label>
-        <select id="timeframeSelect">
-            <option value="1h" selected>1 Hour</option>
-            <option value="4h">4 Hour</option>
-        </select>
+        <div class="controls">
+            <label for="timeframe">TF:</label>
+            <select id="timeframe">
+                <option value="15m">15m</option>
+                <option value="1h" selected>1h</option>
+                <option value="4h">4h</option>
+            </select>
+            <button id="scanBtn" onclick="startScan()">Scan Now</button>
+        </div>
+    </header>
 
-        <button id="startBtn" onclick="startScanner()">Start Scan</button>
-        
-        <div class="progress-wrapper">
-            <div class="progress-text" id="progressText">Click "Start Scan".</div>
-            <div class="progress-bar-bg">
-                <div class="progress-bar-fill" id="progressBar"></div>
-            </div>
+    <div class="progress-container">
+        <div class="progress-info">
+            <span id="progressText">Status: Ready</span>
+            <span id="progressCount">0 / 250</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div id="progressBar" class="progress-bar-fill"></div>
         </div>
     </div>
 
-    <div class="table-responsive">
+    <div class="table-container">
         <table>
             <thead>
                 <tr>
                     <th>Symbol</th>
-                    <th class="sortable" onclick="sortTable('curr_price_chg')">Curr Price % <span class="sort-icon" id="icon_curr_price_chg">↕</span></th>
-                    <th class="sortable" onclick="sortTable('curr_vol_chg')">Curr Vol % <span class="sort-icon" id="icon_curr_vol_chg">↕</span></th>
-                    <th class="sortable" onclick="sortTable('ls_signal')">L/S Signal <span class="sort-icon" id="icon_ls_signal">↕</span></th>
+                    <th onclick="sortTable('priceChg')">Price Chg % ⇕</th>
+                    <th onclick="sortTable('volChg')">Vol Chg % ⇕</th>
+                    <th onclick="sortTable('bbContracting')">BB Cont. ⇕</th>
                 </tr>
             </thead>
-            <tbody id="tableBody">
-                <tr><td colspan="4" class="empty-state">No scan completed yet.</td></tr>
+            <tbody id="resultsTable">
+                <tr>
+                    <td colspan="4" class="empty-state">Click "Scan Now".</td>
+                </tr>
             </tbody>
         </table>
     </div>
 </div>
 
 <script>
-    const API_BASE = 'https://fapi.binance.com';
-    const TOP_N_SYMBOLS = 250;
-    const BATCH_SIZE = 10;
+    let matchedResults = [];
+    let currentSortColumn = '';
+    let currentSortAsc = false;
 
-    let scanResults = [];
-    let currentSortColumn = 'curr_vol_chg';
-    let isSortDescending = true;
+    // Standard Technical Indicator Helpers
+    function calculateSMA(data, period) {
+        let sma = [];
+        for (let i = 0; i < data.length; i++) {
+            if (i < period - 1) {
+                sma.push(null);
+                continue;
+            }
+            let sum = 0;
+            for (let j = 0; j < period; j++) {
+                sum += data[i - j];
+            }
+            sma.push(sum / period);
+        }
+        return sma;
+    }
 
-    const startBtn = document.getElementById('startBtn');
-    const timeframeSelect = document.getElementById('timeframeSelect');
-    const progressText = document.getElementById('progressText');
-    const progressBar = document.getElementById('progressBar');
-    const tableBody = document.getElementById('tableBody');
+    function calculateBollingerBands(closes, period = 20, stdDevMult = 2) {
+        const sma = calculateSMA(closes, period);
+        let upper = [];
+        let lower = [];
 
-    async function startScanner() {
-        startBtn.disabled = true;
-        timeframeSelect.disabled = true;
-        tableBody.innerHTML = '';
-        scanResults = [];
+        for (let i = 0; i < closes.length; i++) {
+            if (i < period - 1) {
+                upper.push(null);
+                lower.push(null);
+                continue;
+            }
+            let sumSquareDiffs = 0;
+            for (let j = 0; j < period; j++) {
+                sumSquareDiffs += Math.pow(closes[i - j] - sma[i], 2);
+            }
+            const stdDev = Math.sqrt(sumSquareDiffs / period);
+            upper.push(sma[i] + (stdDev * stdDevMult));
+            lower.push(sma[i] - (stdDev * stdDevMult));
+        }
+
+        return { upper, lower };
+    }
+
+    // Main Scanning Function
+    async function startScan() {
+        const scanBtn = document.getElementById('scanBtn');
+        const timeframeSelect = document.getElementById('timeframe');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+        const progressCount = document.getElementById('progressCount');
+        const resultsTable = document.getElementById('resultsTable');
+
+        const interval = timeframeSelect.value;
+
+        // UI Reset
+        scanBtn.disabled = true;
+        matchedResults = [];
+        resultsTable.innerHTML = '';
         progressBar.style.width = '0%';
-
-        const selectedTimeframe = timeframeSelect.value;
+        progressText.innerText = 'Fetching top 250 symbols by volume...';
+        progressCount.innerText = '0 / 250';
 
         try {
-            // 1. Fetch top active 250 USDT perpetual pairs sorted by 24h volume
-            progressText.innerText = "Fetching market symbols...";
-            const tickerRes = await fetch(`${API_BASE}/fapi/v1/ticker/24hr`);
-            const tickerData = await tickerRes.json();
-            
-            const symbols = tickerData
-                .filter(item => item.symbol.endsWith('USDT') && !item.symbol.includes('_'))
-                .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
-                .slice(0, TOP_N_SYMBOLS)
-                .map(item => item.symbol);
+            // Step 1: Get top 250 active USDT Perpetual Futures by 24h Volume
+            const tickerResponse = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr');
+            const tickers = await tickerResponse.json();
 
-            // 2. Process in batches of 10 symbols
-            let completed = 0;
-            
-            for (let i = 0; i < symbols.length; i += BATCH_SIZE) {
-                const batch = symbols.slice(i, i + BATCH_SIZE);
-                const batchPromises = batch.map(symbol => scanSingleSymbol(symbol, selectedTimeframe));
-                
-                const results = await Promise.all(batchPromises);
-                
-                results.forEach(res => {
-                    if (res && res.isMatch) {
-                        scanResults.push(res);
+            const top250Symbols = tickers
+                .filter(t => t.symbol.endsWith('USDT'))
+                .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+                .slice(0, 250)
+                .map(t => t.symbol);
+
+            const batchSize = 10;
+            const totalSymbols = top250Symbols.length;
+
+            progressText.innerText = 'Scanning symbols...';
+
+            // Step 2: Fetch and analyze klines in batches
+            for (let i = 0; i < totalSymbols; i += batchSize) {
+                const batch = top250Symbols.slice(i, i + batchSize);
+
+                const batchPromises = batch.map(async (symbol) => {
+                    try {
+                        // Request 25 candles to calculate 20-period BB and previous values
+                        const klineRes = await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=25`);
+                        const klines = await klineRes.json();
+
+                        if (!klines || klines.length < 25) return null;
+
+                        // Parse kline data
+                        const closes = klines.map(k => parseFloat(k[4]));
+                        const volumes = klines.map(k => parseFloat(k[5]));
+                        const opens = klines.map(k => parseFloat(k[1]));
+
+                        const currIdx = klines.length - 1;
+                        const prevIdx = currIdx - 1;
+
+                        const currVol = volumes[currIdx];
+                        const prevVol = volumes[prevIdx];
+                        const currClose = closes[currIdx];
+                        const prevClose = closes[prevIdx];
+                        const currOpen = opens[currIdx];
+
+                        // Condition (1): Current vol > Prev vol * 1.3
+                        if (!(currVol > prevVol * 1.3)) return null;
+
+                        // Calculate Bollinger Bands
+                        const bb = calculateBollingerBands(closes, 20, 2);
+                        const currUpperBB = bb.upper[currIdx];
+                        const prevUpperBB = bb.upper[prevIdx];
+                        const currLowerBB = bb.lower[currIdx];
+                        const prevLowerBB = bb.lower[prevIdx];
+
+                        const isGreen = currClose >= currOpen;
+                        const isRed = !isGreen;
+
+                        // Condition (2):
+                        // If Green -> upper BB decreasing (currUpperBB < prevUpperBB)
+                        // If Red   -> lower BB increasing (currLowerBB > prevLowerBB)
+                        let condition2Met = false;
+                        if (isGreen && currUpperBB < prevUpperBB) {
+                            condition2Met = true;
+                        } else if (isRed && currLowerBB > prevLowerBB) {
+                            condition2Met = true;
+                        }
+
+                        if (!condition2Met) return null;
+
+                        // Condition (3): Absolute price change > 0.7%
+                        const closeChgPercent = ((currClose - prevClose) / prevClose) * 100;
+                        if (Math.abs(closeChgPercent) <= 0.7) return null;
+
+                        // Extra calculation for UI display:
+                        // BB Contracting = Upper BB is decreasing AND Lower BB is increasing
+                        const bbContracting = (currUpperBB < prevUpperBB) && (currLowerBB > prevLowerBB);
+                        const volChgPercent = ((currVol - prevVol) / prevVol) * 100;
+
+                        return {
+                            symbol: symbol,
+                            priceChg: closeChgPercent,
+                            volChg: volChgPercent,
+                            bbContracting: bbContracting
+                        };
+
+                    } catch (err) {
+                        console.error(`Error processing ${symbol}:`, err);
+                        return null;
                     }
                 });
 
-                completed += batch.length;
-                const percentage = Math.round((completed / symbols.length) * 100);
-                progressText.innerText = `Scanning: ${completed} / ${symbols.length} (${percentage}%)`;
-                progressBar.style.width = `${percentage}%`;
+                const batchResults = await Promise.all(batchPromises);
                 
-                await new Promise(resolve => setTimeout(resolve, 80));
+                // Collect valid scanner matches
+                batchResults.forEach(res => {
+                    if (res !== null) matchedResults.push(res);
+                });
+
+                // Update progress UI
+                const scannedCount = Math.min(i + batchSize, totalSymbols);
+                const percent = (scannedCount / totalSymbols) * 100;
+                progressBar.style.width = `${percent}%`;
+                progressCount.innerText = `${scannedCount} / ${totalSymbols}`;
+                
+                renderTable(); // Dynamic live update table as batch finishes
             }
 
-            progressText.innerText = `Scan Completed! Found ${scanResults.length} matching setups out of ${symbols.length} symbols (${selectedTimeframe}).`;
-            sortTable(currentSortColumn, true);
+            progressText.innerText = 'Scan Complete!';
 
         } catch (error) {
-            progressText.innerText = `Error: ${error.message}`;
-            console.error(error);
+            console.error('Scan failed:', error);
+            progressText.innerText = 'Scan failed. Check console.';
         } finally {
-            startBtn.disabled = false;
-            timeframeSelect.disabled = false;
+            scanBtn.disabled = false;
         }
     }
 
-    async function scanSingleSymbol(symbol, timeframe) {
-        try {
-            // Fetch 30 candles to evaluate 20 SMA/BB and previous 10-candle volume average
-            const res = await fetch(`${API_BASE}/fapi/v1/klines?symbol=${symbol}&interval=${timeframe}&limit=30`);
-            if (!res.ok) return null;
-
-            const klines = await res.json();
-            if (!Array.isArray(klines) || klines.length < 25) return null;
-
-            const len = klines.length;
-            const c0 = klines[len - 1]; // Current candle
-            const v0 = parseFloat(c0[5]);
-
-            // --- CONDITION 1: Current volume > 1.5 * average volume of previous 10 candles ---
-            const prev10Volumes = klines.slice(len - 11, len - 1).map(k => parseFloat(k[5]));
-            const avg10Vol = prev10Volumes.reduce((a, b) => a + b, 0) / 10;
-
-            if (v0 <= 1.5 * avg10Vol) return null;
-
-            const o0 = parseFloat(c0[1]), cl0 = parseFloat(c0[4]);
-            const curr_price_chg = ((cl0 - o0) / o0) * 100;
-
-            // --- CONDITION 2: Absolute current candle change > 1% ---
-            if (Math.abs(curr_price_chg) <= 1.0) return null;
-
-            const isCurrGreen = cl0 >= o0;
-            const closes = klines.map(k => parseFloat(k[4]));
-
-            // Helper to get BB (20, 2) at a given index
-            const getBBAt = (endIdx) => {
-                const slice = closes.slice(endIdx - 19, endIdx + 1);
-                const sma = slice.reduce((a, b) => a + b, 0) / 20;
-                const variance = slice.reduce((sum, val) => sum + Math.pow(val - sma, 2), 0) / 20;
-                const stdDev = Math.sqrt(variance);
-                return {
-                    upper: sma + (2 * stdDev),
-                    lower: sma - (2 * stdDev)
-                };
-            };
-
-            // Check Bollinger Band condition for previous 3 candles (indices: len - 2, len - 3, len - 4)
-            for (let offset = 2; offset <= 4; offset++) {
-                const candleIdx = len - offset;
-                const candleHigh = parseFloat(klines[candleIdx][2]);
-                const candleLow = parseFloat(klines[candleIdx][3]);
-                const bb = getBBAt(candleIdx);
-
-                if (isCurrGreen) {
-                    // Previous 3 candles High should be LESS than Upper BB
-                    if (candleHigh >= bb.upper) return null;
-                } else {
-                    // Previous 3 candles Low should be MORE than Lower BB
-                    if (candleLow <= bb.lower) return null;
-                }
-            }
-
-            // --- DASHBOARD METRIC: Top Trader Long/Short Ratio comparison (15m vs 1h) ---
-            let lsSignal = false;
-            try {
-                const [ls15Res, ls1hRes] = await Promise.all([
-                    fetch(`${API_BASE}/futures/data/topLongShortAccountRatio?symbol=${symbol}&period=15m&limit=1`),
-                    fetch(`${API_BASE}/futures/data/topLongShortAccountRatio?symbol=${symbol}&period=1h&limit=1`)
-                ]);
-
-                if (ls15Res.ok && ls1hRes.ok) {
-                    const ls15Data = await ls15Res.json();
-                    const ls1hData = await ls1hRes.json();
-
-                    if (ls15Data.length > 0 && ls1hData.length > 0) {
-                        const ratio15m = parseFloat(ls15Data[0].longShortRatio);
-                        const ratio1h = parseFloat(ls1hData[0].longShortRatio);
-
-                        if (isCurrGreen) {
-                            lsSignal = ratio15m < ratio1h;
-                        } else {
-                            lsSignal = ratio15m > ratio1h;
-                        }
-                    }
-                }
-            } catch (err) {
-                lsSignal = false;
-            }
-
-            const v1 = parseFloat(klines[len - 2][5]);
-            const curr_vol_chg = v1 > 0 ? ((v0 - v1) / v1) * 100 : 0;
-
-            return {
-                symbol,
-                curr_price_chg,
-                curr_vol_chg,
-                ls_signal: lsSignal ? 1 : 0, // Numeric format for easy sorting
-                isMatch: true
-            };
-
-        } catch (e) {
-            return null;
-        }
-    }
-
-    function sortTable(column, forceRender = false) {
-        if (!forceRender) {
-            if (currentSortColumn === column) {
-                isSortDescending = !isSortDescending;
-            } else {
-                currentSortColumn = column;
-                isSortDescending = true;
-            }
-        }
-
-        document.querySelectorAll('.sort-icon').forEach(icon => icon.innerText = '↕');
-        const activeIcon = document.getElementById(`icon_${column}`);
-        if (activeIcon) activeIcon.innerText = isSortDescending ? '↓' : '↑';
-
-        scanResults.sort((a, b) => {
-            const valA = a[column];
-            const valB = b[column];
-            return isSortDescending ? valB - valA : valA - valB;
-        });
-
-        renderTable();
-    }
-
+    // Table Rendering & Sorting
     function renderTable() {
-        tableBody.innerHTML = '';
+        const resultsTable = document.getElementById('resultsTable');
         
-        if (scanResults.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="4" class="empty-state">No matching setups found.</td></tr>`;
+        if (matchedResults.length === 0) {
+            resultsTable.innerHTML = `<tr><td colspan="4" class="empty-state">No symbols matching the criteria found.</td></tr>`;
             return;
         }
 
-        scanResults.forEach(row => {
-            const tr = document.createElement('tr');
-            
-            const formatPct = (val) => {
-                const colorClass = val >= 0 ? 'green' : 'red';
-                const sign = val > 0 ? '+' : '';
-                return `<span class="${colorClass}">${sign}${val.toFixed(2)}%</span>`;
-            };
+        let html = '';
+        matchedResults.forEach(item => {
+            const priceClass = item.priceChg >= 0 ? 'text-green' : 'text-red';
+            const priceSign = item.priceChg >= 0 ? '+' : '';
+            const bbBadge = item.bbContracting 
+                ? '<span class="badge-true">TRUE</span>' 
+                : '<span class="badge-false">FALSE</span>';
 
-            const formatSignal = (val) => {
-                return val === 1 ? `<span class="green">TRUE</span>` : `<span class="muted">FALSE</span>`;
-            };
-
-            tr.innerHTML = `
-                <td><strong>${row.symbol}</strong></td>
-                <td>${formatPct(row.curr_price_chg)}</td>
-                <td>${formatPct(row.curr_vol_chg)}</td>
-                <td>${formatSignal(row.ls_signal)}</td>
+            html += `
+                <tr>
+                    <td><strong>${item.symbol}</strong></td>
+                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
+                    <td class="text-green">+${item.volChg.toFixed(1)}%</td>
+                    <td>${bbBadge}</td>
+                </tr>
             `;
-            tableBody.appendChild(tr);
         });
+
+        resultsTable.innerHTML = html;
+    }
+
+    function sortTable(column) {
+        if (matchedResults.length === 0) return;
+
+        if (currentSortColumn === column) {
+            currentSortAsc = !currentSortAsc;
+        } else {
+            currentSortColumn = column;
+            currentSortAsc = false; // default descending
+        }
+
+        matchedResults.sort((a, b) => {
+            let valA = a[column];
+            let valB = b[column];
+
+            if (typeof valA === 'boolean') {
+                valA = valA ? 1 : 0;
+                valB = valB ? 1 : 0;
+            }
+
+            return currentSortAsc ? valA - valB : valB - valA;
+        });
+
+        renderTable();
     }
 </script>
 
