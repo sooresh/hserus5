@@ -375,7 +375,7 @@
             // Red candle: close < open -> fundingRate > 0.005
             // Green candle: close > open -> fundingRate < 0
             if (curr.close < curr.open) {
-                if (!(fundingRate > 0.00005)) return null;
+                if (!(fundingRate > 0)) return null;
             } else if (curr.close > curr.open) {
                 if (!(fundingRate < 0)) return null;
             } else {
