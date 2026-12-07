@@ -365,7 +365,7 @@
             // --- CONDITION 2: Current funding rate != 0.005 and != 0.01 ---
             const fundingRate = fundingMap.get(symbol);
             if (fundingRate === undefined || Number.isNaN(fundingRate)) return null;
-            if (fundingRate === 0.005 || fundingRate === 0.01) return null;
+            if (fundingRate === 0.00005 || fundingRate === 0.001) return null;
 
             // --- CONDITION 3: Abs value of previous candle close chg >= 0.7% ---
             const prevPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
@@ -375,7 +375,7 @@
             // Red candle: close < open -> fundingRate > 0.005
             // Green candle: close > open -> fundingRate < 0
             if (curr.close < curr.open) {
-                if (!(fundingRate > 0.005)) return null;
+                if (!(fundingRate > 0.00005)) return null;
             } else if (curr.close > curr.open) {
                 if (!(fundingRate < 0)) return null;
             } else {
