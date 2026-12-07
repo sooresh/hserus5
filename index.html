@@ -368,7 +368,7 @@
             if (fundingRate === 0.005 || fundingRate === 0.01) return null;
 
             // --- CONDITION 3: Abs value of previous candle close chg >= 0.7% ---
-            const prevPriceChgPct = ((prev.close - prev.open) / prev.open) * 100;
+            const prevPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
             if (!(Math.abs(prevPriceChgPct) >= 0.7)) return null;
 
             // --- CONDITION 4: Current candle color vs Funding Rate ---
