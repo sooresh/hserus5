@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 920px;
+            max-width: 960px;
         }
 
         /* Header & Controls */
@@ -215,7 +215,7 @@
     <div class="header">
         <div class="title-group">
             <h1>hserus5</h1>
-            <p>Top 250 &bull; Batch Size: 10</p>
+            <p>Top &bull; Batch Size: 10</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
@@ -246,14 +246,17 @@
                     <th class="sortable" data-sort="priceChg" title="Current candle price change (%)">
                         PRC CHG % <span class="sort-icon" id="sort-priceChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="fundingRate" title="Current funding rate">
-                        FUND RATE <span class="sort-icon" id="sort-fundingRate">⇅</span>
+                    <th class="sortable" data-sort="volChg" title="Current candle volume change (%)">
+                        VOL CHG % <span class="sort-icon" id="sort-volChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="fundingPct" title="Current funding rate (%)">
+                        FUND % <span class="sort-icon" id="sort-fundingPct">⇅</span>
                     </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="3" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="4" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -267,7 +270,7 @@
 
     // State
     let matchedResults = [];
-    let fundingMap = new Map();
+    let fundingPctMap = new Map();
     let currentSort = { column: null, asc: false };
     let isScanning = false;
 
@@ -310,12 +313,12 @@
         const tickerData = await tickerRes.json();
         const premiumData = await premiumRes.json();
 
-        // Build funding rate lookup map
-        fundingMap.clear();
+        // Store funding rate in percentage units (e.g., 0.0001 -> 0.01%)
+        fundingPctMap.clear();
         if (Array.isArray(premiumData)) {
             premiumData.forEach(item => {
                 if (item.symbol && item.lastFundingRate !== undefined) {
-                    fundingMap.set(item.symbol, parseFloat(item.lastFundingRate));
+                    fundingPctMap.set(item.symbol, parseFloat(item.lastFundingRate) * 100);
                 }
             });
         }
@@ -333,62 +336,127 @@
             .map(t => t.symbol);
     }
 
-    // Evaluate a single symbol against all 4 sequential conditions
+    // Wilder's ATR(14) up to the latest candle
+    function calculateATR(candles, period = 14) {
+        if (candles.length < period + 1) return null;
+
+        const trueRanges = [];
+        for (let i = 1; i < candles.length; i++) {
+            const high = candles[i].high;
+            const low = candles[i].low;
+            const prevClose = candles[i - 1].close;
+
+            const tr = Math.max(
+                high - low,
+                Math.abs(high - prevClose),
+                Math.abs(low - prevClose)
+            );
+            trueRanges.push(tr);
+        }
+
+        let atr = trueRanges.slice(0, period).reduce((a, b) => a + b, 0) / period;
+
+        for (let i = period; i < trueRanges.length; i++) {
+            atr = ((atr * (period - 1)) + trueRanges[i]) / period;
+        }
+
+        return atr;
+    }
+
+    // Bollinger Bands (20, 2) ending at a specific candle index
+    function calculateBollingerBandsAt(candles, endIndex, period = 20, multiplier = 2) {
+        if (endIndex - period + 1 < 0) return null;
+
+        let sum = 0;
+        for (let i = endIndex - period + 1; i <= endIndex; i++) {
+            sum += candles[i].close;
+        }
+        const sma = sum / period;
+
+        let sqDiffSum = 0;
+        for (let i = endIndex - period + 1; i <= endIndex; i++) {
+            sqDiffSum += Math.pow(candles[i].close - sma, 2);
+        }
+        const stdDev = Math.sqrt(sqDiffSum / period);
+
+        return {
+            upper: sma + (multiplier * stdDev),
+            lower: sma - (multiplier * stdDev)
+        };
+    }
+
+    // Evaluate a single symbol against all 6 sequential conditions
     async function evaluateSymbol(symbol, interval) {
         try {
-            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=5`);
+            // Fetch 50 candles to comfortably compute Wilder's ATR(14) and BB(20)
+            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=50`);
             if (!res.ok) return null;
 
             const rawKlines = await res.json();
-            if (!Array.isArray(rawKlines) || rawKlines.length < 2) return null;
+            if (!Array.isArray(rawKlines) || rawKlines.length < 25) return null;
 
-            const currRaw = rawKlines[rawKlines.length - 1];
-            const prevRaw = rawKlines[rawKlines.length - 2];
+            const candles = rawKlines.map(k => ({
+                open: parseFloat(k[1]),
+                high: parseFloat(k[2]),
+                low: parseFloat(k[3]),
+                close: parseFloat(k[4]),
+                volume: parseFloat(k[5])
+            }));
 
-            const curr = {
-                open: parseFloat(currRaw[1]),
-                close: parseFloat(currRaw[4]),
-                volume: parseFloat(currRaw[5])
-            };
+            const currIdx = candles.length - 1;
+            const prevIdx = candles.length - 2;
 
-            const prev = {
-                open: parseFloat(prevRaw[1]),
-                close: parseFloat(prevRaw[4]),
-                volume: parseFloat(prevRaw[5])
-            };
+            const curr = candles[currIdx];
+            const prev = candles[prevIdx];
 
-            if (curr.open === 0 || prev.open === 0 || prev.volume === 0) return null;
+            if (curr.open === 0 || prev.volume === 0) return null;
 
-            // --- CONDITION 1: Current candle volume > previous candle volume * 2 ---
-            if (!(curr.volume > prev.volume * 1.6)) return null;
+            // --- CONDITION 1: Current candle volume > previous candle volume ---
+            if (!(curr.volume > prev.volume)) return null;
 
-            // --- CONDITION 2: Current funding rate != 0.005 and != 0.01 ---
-            const fundingRate = fundingMap.get(symbol);
-            if (fundingRate === undefined || Number.isNaN(fundingRate)) return null;
-            if (fundingRate === 0.00005 || fundingRate === 0.001) return null;
+            // --- CONDITION 2: Current funding rate != 0.005% and != 0.01% ---
+            const fundingPct = fundingPctMap.get(symbol);
+            if (fundingPct === undefined || Number.isNaN(fundingPct)) return null;
+            if (Math.abs(fundingPct - 0.005) < 1e-8 || Math.abs(fundingPct - 0.01) < 1e-8) return null;
 
-            // --- CONDITION 3: Abs value of previous candle close chg >= 0.7% ---
-            const prevPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
-            if (!(Math.abs(prevPriceChgPct) >= 0.7)) return null;
+            // --- CONDITION 3: Abs value of current candle close chg >= 0.7% ---
+            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
+            if (!(Math.abs(currPriceChgPct) >= 0.7)) return null;
 
-            // --- CONDITION 4: Current candle color vs Funding Rate ---
-            // Red candle: close < open -> fundingRate > 0.005
-            // Green candle: close > open -> fundingRate < 0
+            // --- CONDITION 4: Current candle length > ATR(14) ---
+            const atr14 = calculateATR(candles, 14);
+            const currCandleLength = curr.high - curr.low;
+            if (atr14 === null || !(currCandleLength > atr14)) return null;
+
+            // --- CONDITION 5: Candle color vs Funding Rate (%) ---
+            // Red candle: close < open -> fundingRate > 0%
+            // Green candle: close > open -> fundingRate < 0%
             if (curr.close < curr.open) {
-                if (!(fundingRate > 0)) return null;
+                if (!(fundingPct > 0)) return null;
             } else if (curr.close > curr.open) {
-                if (!(fundingRate < 0)) return null;
+                if (!(fundingPct < 0)) return null;
             } else {
-                // Doji (neither red nor green)
+                // Exact doji
                 return null;
             }
 
-            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
+            // --- CONDITION 6: Current & previous candle highs/lows within Bollinger Bands ---
+            const currBB = calculateBollingerBandsAt(candles, currIdx, 20, 2);
+            const prevBB = calculateBollingerBandsAt(candles, prevIdx, 20, 2);
+            if (!currBB || !prevBB) return null;
+
+            const isCurrInsideBB = curr.high <= currBB.upper && curr.low >= currBB.lower;
+            const isPrevInsideBB = prev.high <= prevBB.upper && prev.low >= prevBB.lower;
+            if (!isCurrInsideBB || !isPrevInsideBB) return null;
+
+            // --- DASHBOARD METRICS ---
+            const currVolChgPct = ((curr.volume - prev.volume) / prev.volume) * 100;
 
             return {
                 symbol,
                 priceChg: currPriceChgPct,
-                fundingRate
+                volChg: currVolChgPct,
+                fundingPct
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -407,13 +475,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Fetching top 250 active USDT perpetual symbols &amp; funding rates...</td></tr>`;
+        resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Fetching top 250 active USDT perpetual symbols &amp; funding rates...</td></tr>`;
         updateProgress(0, TOP_N, 'Fetching market universe...');
 
         try {
             const symbols = await fetchMarketUniverse();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             // Process in batches of 10
             for (let i = 0; i < total; i += BATCH_SIZE) {
@@ -440,7 +508,7 @@
                     renderTable();
                 }
 
-                // Pause briefly between batches to protect against rate-limit spikes
+                // Pause briefly between batches to prevent rate-limit blocks
                 if (scannedCount < total) {
                     await sleep(150);
                 }
@@ -448,11 +516,11 @@
 
             updateProgress(total, total, `Scan complete (${interval}) • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">No symbols matched all 4 conditions on the ${interval} timeframe.</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">No symbols matched all 6 conditions on the ${interval} timeframe.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="3" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -502,9 +570,10 @@
             const priceClass = item.priceChg >= 0 ? 'pos' : 'neg';
             const priceSign = item.priceChg >= 0 ? '+' : '';
 
-            const fundClass = item.fundingRate >= 0 ? 'pos' : 'neg';
-            const fundSign = item.fundingRate >= 0 ? '+' : '';
-            const fundPct = (item.fundingRate * 100).toFixed(4);
+            const volSign = item.volChg >= 0 ? '+' : '';
+
+            const fundClass = item.fundingPct >= 0 ? 'pos' : 'neg';
+            const fundSign = item.fundingPct >= 0 ? '+' : '';
 
             return `
                 <tr>
@@ -514,7 +583,8 @@
                         </a>
                     </td>
                     <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
-                    <td class="${fundClass}" title="Raw rate: ${item.fundingRate}">${fundSign}${fundPct}%</td>
+                    <td class="pos">${volSign}${item.volChg.toFixed(2)}%</td>
+                    <td class="${fundClass}">${fundSign}${item.fundingPct.toFixed(5)}%</td>
                 </tr>
             `;
         }).join('');
