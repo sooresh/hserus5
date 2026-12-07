@@ -360,7 +360,7 @@
             if (curr.open === 0 || prev.open === 0 || prev.volume === 0) return null;
 
             // --- CONDITION 1: Current candle volume > previous candle volume * 2 ---
-            if (!(curr.volume > prev.volume * 2)) return null;
+            if (!(curr.volume > prev.volume * 1.6)) return null;
 
             // --- CONDITION 2: Current funding rate != 0.005 and != 0.01 ---
             const fundingRate = fundingMap.get(symbol);
