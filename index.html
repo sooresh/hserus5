@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>hserus5</title>
+    <title>hserus 5</title>
     <style>
         :root {
             --bg-primary: #0b0e11;
@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 960px;
+            max-width: 1180px;
         }
 
         /* Header & Controls */
@@ -152,13 +152,13 @@
         }
 
         th, td {
-            padding: 14px 20px;
+            padding: 14px 16px;
             border-bottom: 1px solid var(--border);
             white-space: nowrap;
         }
 
         th {
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             color: var(--text-secondary);
             font-weight: 600;
             user-select: none;
@@ -175,8 +175,8 @@
 
         .sort-icon {
             display: inline-block;
-            margin-left: 5px;
-            font-size: 0.75rem;
+            margin-left: 4px;
+            font-size: 0.72rem;
         }
 
         tbody tr:hover {
@@ -200,6 +200,24 @@
         .pos { color: var(--green); font-weight: 600; }
         .neg { color: var(--red); font-weight: 600; }
 
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .badge-yes {
+            background-color: rgba(14, 203, 129, 0.15);
+            color: var(--green);
+        }
+
+        .badge-no {
+            background-color: rgba(246, 70, 93, 0.15);
+            color: var(--red);
+        }
+
         .empty-state {
             text-align: center;
             padding: 40px 20px;
@@ -214,11 +232,12 @@
     <!-- Header -->
     <div class="header">
         <div class="title-group">
-            <h1>hserus5</h1>
-            <p>Top &bull; Batch Size: 10</p>
+            <h1>hserus 5</h1>
+            <p>hserus 5</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
+                <option value="15m">15 Mins (15m)</option>
                 <option value="1h" selected>1 Hour (1h)</option>
                 <option value="4h">4 Hour (4h)</option>
             </select>
@@ -230,7 +249,7 @@
     <div class="progress-container">
         <div class="progress-info">
             <span id="statusText">Ready to scan</span>
-            <span id="countText">0 / 250 (0%)</span>
+            <span id="countText">0 / 300 (0%)</span>
         </div>
         <div class="progress-bar-bg">
             <div class="progress-bar-fill" id="progressBar"></div>
@@ -243,20 +262,29 @@
             <thead>
                 <tr>
                     <th>SYM</th>
-                    <th class="sortable" data-sort="priceChg" title="Current candle price change (%)">
-                        PRC CHG % <span class="sort-icon" id="sort-priceChg">⇅</span>
+                    <th class="sortable" data-sort="currPriceChg" title="Current candle price change (%)">
+                        CUR PRC % <span class="sort-icon" id="sort-currPriceChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="volChg" title="Current candle volume change (%)">
-                        VOL CHG % <span class="sort-icon" id="sort-volChg">⇅</span>
+                    <th class="sortable" data-sort="currVolChg" title="Current candle volume change vs previous candle (%)">
+                        CUR VOL % <span class="sort-icon" id="sort-currVolChg">⇅</span>
                     </th>
-                    <th class="sortable" data-sort="fundingPct" title="Current funding rate (%)">
-                        FUND % <span class="sort-icon" id="sort-fundingPct">⇅</span>
+                    <th class="sortable" data-sort="prevPriceChg" title="Previous candle price change (%)">
+                        PRV PRC % <span class="sort-icon" id="sort-prevPriceChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="prevVolChg" title="Previous candle volume change vs previous-previous candle (%)">
+                        PRV VOL % <span class="sort-icon" id="sort-prevVolChg">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="currVolGtPrev" title="Is current candle volume greater than previous candle volume?">
+                        VOL &gt; PRV <span class="sort-icon" id="sort-currVolGtPrev">⇅</span>
+                    </th>
+                    <th class="sortable" data-sort="oppCount15" title="If current candle is red: green count in prev 15 | If current is green: red count in prev 15">
+                        OPP 15C <span class="sort-icon" id="sort-oppCount15">⇅</span>
                     </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="4" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="7" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -266,11 +294,10 @@
 <script>
     const BASE_URL = 'https://fapi.binance.com';
     const BATCH_SIZE = 10;
-    const TOP_N = 250;
+    const TOP_N = 300;
 
     // State
     let matchedResults = [];
-    let fundingPctMap = new Map();
     let currentSort = { column: null, asc: false };
     let isScanning = false;
 
@@ -297,31 +324,19 @@
 
     const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-    // Fetch Top 250 Active USDT Perpetuals by 24h Quote Volume + Current Funding Rates
-    async function fetchMarketUniverse() {
-        const [infoRes, tickerRes, premiumRes] = await Promise.all([
+    // Fetch Top 300 Active USDT Perpetuals by 24h Quote Volume
+    async function getTop300Symbols() {
+        const [infoRes, tickerRes] = await Promise.all([
             fetch(`${BASE_URL}/fapi/v1/exchangeInfo`),
-            fetch(`${BASE_URL}/fapi/v1/ticker/24hr`),
-            fetch(`${BASE_URL}/fapi/v1/premiumIndex`)
+            fetch(`${BASE_URL}/fapi/v1/ticker/24hr`)
         ]);
 
-        if (!infoRes.ok || !tickerRes.ok || !premiumRes.ok) {
-            throw new Error('Failed to fetch market metadata from Binance.');
+        if (!infoRes.ok || !tickerRes.ok) {
+            throw new Error('Failed to fetch exchange metadata from Binance.');
         }
 
         const infoData = await infoRes.json();
         const tickerData = await tickerRes.json();
-        const premiumData = await premiumRes.json();
-
-        // Store funding rate in percentage units (e.g., 0.0001 -> 0.01%)
-        fundingPctMap.clear();
-        if (Array.isArray(premiumData)) {
-            premiumData.forEach(item => {
-                if (item.symbol && item.lastFundingRate !== undefined) {
-                    fundingPctMap.set(item.symbol, parseFloat(item.lastFundingRate) * 100);
-                }
-            });
-        }
 
         const validPerps = new Set(
             infoData.symbols
@@ -336,127 +351,73 @@
             .map(t => t.symbol);
     }
 
-    // Wilder's ATR(14) up to the latest candle
-    function calculateATR(candles, period = 14) {
-        if (candles.length < period + 1) return null;
-
-        const trueRanges = [];
-        for (let i = 1; i < candles.length; i++) {
-            const high = candles[i].high;
-            const low = candles[i].low;
-            const prevClose = candles[i - 1].close;
-
-            const tr = Math.max(
-                high - low,
-                Math.abs(high - prevClose),
-                Math.abs(low - prevClose)
-            );
-            trueRanges.push(tr);
-        }
-
-        let atr = trueRanges.slice(0, period).reduce((a, b) => a + b, 0) / period;
-
-        for (let i = period; i < trueRanges.length; i++) {
-            atr = ((atr * (period - 1)) + trueRanges[i]) / period;
-        }
-
-        return atr;
-    }
-
-    // Bollinger Bands (20, 2) ending at a specific candle index
-    function calculateBollingerBandsAt(candles, endIndex, period = 20, multiplier = 2) {
-        if (endIndex - period + 1 < 0) return null;
-
-        let sum = 0;
-        for (let i = endIndex - period + 1; i <= endIndex; i++) {
-            sum += candles[i].close;
-        }
-        const sma = sum / period;
-
-        let sqDiffSum = 0;
-        for (let i = endIndex - period + 1; i <= endIndex; i++) {
-            sqDiffSum += Math.pow(candles[i].close - sma, 2);
-        }
-        const stdDev = Math.sqrt(sqDiffSum / period);
-
-        return {
-            upper: sma + (multiplier * stdDev),
-            lower: sma - (multiplier * stdDev)
-        };
-    }
-
-    // Evaluate a single symbol against all 6 sequential conditions
+    // Evaluate a single symbol against all 3 sequential conditions
     async function evaluateSymbol(symbol, interval) {
         try {
-            // Fetch 50 candles to comfortably compute Wilder's ATR(14) and BB(20)
-            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=50`);
+            // Fetch 20 candles (need current + previous 15 candles + buffer)
+            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=20`);
             if (!res.ok) return null;
 
             const rawKlines = await res.json();
-            if (!Array.isArray(rawKlines) || rawKlines.length < 25) return null;
+            if (!Array.isArray(rawKlines) || rawKlines.length < 16) return null;
 
             const candles = rawKlines.map(k => ({
                 open: parseFloat(k[1]),
-                high: parseFloat(k[2]),
-                low: parseFloat(k[3]),
                 close: parseFloat(k[4]),
                 volume: parseFloat(k[5])
             }));
 
-            const currIdx = candles.length - 1;
-            const prevIdx = candles.length - 2;
+            const len = candles.length;
+            const curr = candles[len - 1];
+            const prev = candles[len - 2];
+            const prevPrev = candles[len - 3];
 
-            const curr = candles[currIdx];
-            const prev = candles[prevIdx];
-
-            if (curr.open === 0 || prev.volume === 0) return null;
-
-            // --- CONDITION 1: Current candle volume > previous candle volume ---
-            if (!(curr.volume > prev.volume)) return null;
-
-            // --- CONDITION 2: Current funding rate != 0.005% and != 0.01% ---
-            const fundingPct = fundingPctMap.get(symbol);
-            if (fundingPct === undefined || Number.isNaN(fundingPct)) return null;
-            if (Math.abs(fundingPct - 0.005) < 1e-8 || Math.abs(fundingPct - 0.01) < 1e-8) return null;
-
-            // --- CONDITION 3: Abs value of current candle close chg >= 0.7% ---
-            const currPriceChgPct = ((curr.close - curr.open) / curr.open) * 100;
-            if (!(Math.abs(currPriceChgPct) >= 0.7)) return null;
-
-            // --- CONDITION 4: Current candle length > ATR(14) ---
-            const atr14 = calculateATR(candles, 14);
-            const currCandleLength = curr.high - curr.low;
-            if (atr14 === null || !(currCandleLength > atr14)) return null;
-
-            // --- CONDITION 5: Candle color vs Funding Rate (%) ---
-            // Red candle: close < open -> fundingRate > 0%
-            // Green candle: close > open -> fundingRate < 0%
-            if (curr.close < curr.open) {
-                if (!(fundingPct > 0)) return null;
-            } else if (curr.close > curr.open) {
-                if (!(fundingPct < 0)) return null;
-            } else {
-                // Exact doji
+            if (curr.open === 0 || prev.open === 0 || prev.volume === 0 || prevPrev.volume === 0) {
                 return null;
             }
 
-            // --- CONDITION 6: Current & previous candle highs/lows within Bollinger Bands ---
-            const currBB = calculateBollingerBandsAt(candles, currIdx, 20, 2);
-            const prevBB = calculateBollingerBandsAt(candles, prevIdx, 20, 2);
-            if (!currBB || !prevBB) return null;
+            // --- CONDITION 1: Volume of previous candle > prev prev candle ---
+            if (!(prev.volume > prevPrev.volume)) return null;
 
-            const isCurrInsideBB = curr.high <= currBB.upper && curr.low >= currBB.lower;
-            const isPrevInsideBB = prev.high <= prevBB.upper && prev.low >= prevBB.lower;
-            if (!isCurrInsideBB || !isPrevInsideBB) return null;
+            // --- CONDITION 2: Color of current candle and previous candle must be different ---
+            const isCurrGreen = curr.close > curr.open;
+            const isCurrRed = curr.close < curr.open;
+            const isPrevGreen = prev.close > prev.open;
+            const isPrevRed = prev.close < prev.open;
+
+            // Exclude exact dojis
+            if ((!isCurrGreen && !isCurrRed) || (!isPrevGreen && !isPrevRed)) return null;
+
+            const isOppositeColor = (isCurrGreen && isPrevRed) || (isCurrRed && isPrevGreen);
+            if (!isOppositeColor) return null;
+
+            // --- CONDITION 3: Engulfing-style close vs previous open ---
+            // Prev Red -> Current close > Prev open
+            // Prev Green -> Current close < Prev open
+            if (isPrevRed && !(curr.close > prev.open)) return null;
+            if (isPrevGreen && !(curr.close < prev.open)) return null;
 
             // --- DASHBOARD METRICS ---
-            const currVolChgPct = ((curr.volume - prev.volume) / prev.volume) * 100;
+            const currPriceChg = ((curr.close - curr.open) / curr.open) * 100;
+            const currVolChg = ((curr.volume - prev.volume) / prev.volume) * 100;
+            const prevPriceChg = ((prev.close - prev.open) / prev.open) * 100;
+            const prevVolChg = ((prev.volume - prevPrev.volume) / prevPrev.volume) * 100;
+            const currVolGtPrev = curr.volume > prev.volume ? 1 : 0;
+
+            // Count opposite-colored candles out of the previous 15 candles
+            const prev15 = candles.slice(len - 16, len - 1);
+            const oppCount15 = isCurrRed
+                ? prev15.filter(c => c.close > c.open).length
+                : prev15.filter(c => c.close < c.open).length;
 
             return {
                 symbol,
-                priceChg: currPriceChgPct,
-                volChg: currVolChgPct,
-                fundingPct
+                currPriceChg,
+                currVolChg,
+                prevPriceChg,
+                prevVolChg,
+                currVolGtPrev,
+                oppCount15
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -475,13 +436,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Fetching top 250 active USDT perpetual symbols &amp; funding rates...</td></tr>`;
-        updateProgress(0, TOP_N, 'Fetching market universe...');
+        resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
+        updateProgress(0, TOP_N, 'Fetching symbol list...');
 
         try {
-            const symbols = await fetchMarketUniverse();
+            const symbols = await getTop300Symbols();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             // Process in batches of 10
             for (let i = 0; i < total; i += BATCH_SIZE) {
@@ -508,19 +469,19 @@
                     renderTable();
                 }
 
-                // Pause briefly between batches to prevent rate-limit blocks
+                // Pause briefly between batches to protect against rate-limit spikes
                 if (scannedCount < total) {
-                    await sleep(150);
+                    await sleep(160);
                 }
             }
 
             updateProgress(total, total, `Scan complete (${interval}) • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">No symbols matched all 6 conditions on the ${interval} timeframe.</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">No symbols matched all conditions on the ${interval} timeframe.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="4" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -567,13 +528,15 @@
         if (matchedResults.length === 0) return;
 
         resultsBody.innerHTML = matchedResults.map(item => {
-            const priceClass = item.priceChg >= 0 ? 'pos' : 'neg';
-            const priceSign = item.priceChg >= 0 ? '+' : '';
+            const fmtPct = (val) => {
+                const cls = val >= 0 ? 'pos' : 'neg';
+                const sign = val >= 0 ? '+' : '';
+                return `<td class="${cls}">${sign}${val.toFixed(2)}%</td>`;
+            };
 
-            const volSign = item.volChg >= 0 ? '+' : '';
-
-            const fundClass = item.fundingPct >= 0 ? 'pos' : 'neg';
-            const fundSign = item.fundingPct >= 0 ? '+' : '';
+            const volBadge = item.currVolGtPrev === 1
+                ? `<span class="badge badge-yes">Yes</span>`
+                : `<span class="badge badge-no">No</span>`;
 
             return `
                 <tr>
@@ -582,9 +545,12 @@
                             ${item.symbol}
                         </a>
                     </td>
-                    <td class="${priceClass}">${priceSign}${item.priceChg.toFixed(2)}%</td>
-                    <td class="pos">${volSign}${item.volChg.toFixed(2)}%</td>
-                    <td class="${fundClass}">${fundSign}${item.fundingPct.toFixed(5)}%</td>
+                    ${fmtPct(item.currPriceChg)}
+                    ${fmtPct(item.currVolChg)}
+                    ${fmtPct(item.prevPriceChg)}
+                    ${fmtPct(item.prevVolChg)}
+                    <td>${volBadge}</td>
+                    <td>${item.oppCount15} / 15</td>
                 </tr>
             `;
         }).join('');
