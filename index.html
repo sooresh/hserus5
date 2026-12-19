@@ -35,7 +35,7 @@
 
         .container {
             width: 100%;
-            max-width: 1180px;
+            max-width: 1280px;
         }
 
         /* Header & Controls */
@@ -208,14 +208,19 @@
             font-weight: 700;
         }
 
-        .badge-yes {
+        .badge-yes, .badge-green {
             background-color: rgba(14, 203, 129, 0.15);
             color: var(--green);
         }
 
-        .badge-no {
+        .badge-no, .badge-red {
             background-color: rgba(246, 70, 93, 0.15);
             color: var(--red);
+        }
+
+        .badge-neutral {
+            background-color: rgba(132, 142, 156, 0.15);
+            color: var(--text-secondary);
         }
 
         .empty-state {
@@ -233,7 +238,7 @@
     <div class="header">
         <div class="title-group">
             <h1>hserus 5</h1>
-            <p>hserus 5</p>
+            <p>hserus 5 trcnt</p>
         </div>
         <div class="controls">
             <select id="timeframeSelect" aria-label="Timeframe">
@@ -280,11 +285,14 @@
                     <th class="sortable" data-sort="oppCount15" title="If current candle is red: green count in prev 15 | If current is green: red count in prev 15">
                         OPP 15C <span class="sort-icon" id="sort-oppCount15">⇅</span>
                     </th>
+                    <th class="sortable" data-sort="htfPrevColorScore" title="Previous candle colour on higher TF (15m->1h, 1h->4h, 4h->1d)">
+                        HTF PRV CLR <span class="sort-icon" id="sort-htfPrevColorScore">⇅</span>
+                    </th>
                 </tr>
             </thead>
             <tbody id="resultsBody">
                 <tr>
-                    <td colspan="7" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
+                    <td colspan="8" class="empty-state">Select a timeframe and click "Start Scan" to begin.</td>
                 </tr>
             </tbody>
         </table>
@@ -295,6 +303,12 @@
     const BASE_URL = 'https://fapi.binance.com';
     const BATCH_SIZE = 10;
     const TOP_N = 300;
+
+    const HIGHER_TF_MAP = {
+        '15m': '1h',
+        '1h': '4h',
+        '4h': '1d'
+    };
 
     // State
     let matchedResults = [];
@@ -351,10 +365,33 @@
             .map(t => t.symbol);
     }
 
+    // Fetch previous closed candle colour on the higher timeframe (15m->1h, 1h->4h, 4h->1d)
+    async function getHigherTfPrevColor(symbol, htfInterval) {
+        try {
+            const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${htfInterval}&limit=3`);
+            if (!res.ok) return { label: 'N/A', score: 0, cssClass: 'badge-neutral' };
+
+            const rawKlines = await res.json();
+            if (!Array.isArray(rawKlines) || rawKlines.length < 2) {
+                return { label: 'N/A', score: 0, cssClass: 'badge-neutral' };
+            }
+
+            const prevCandle = rawKlines[rawKlines.length - 2];
+            const open = parseFloat(prevCandle[1]);
+            const close = parseFloat(prevCandle[4]);
+
+            if (close > open) return { label: 'Green', score: 2, cssClass: 'badge-green' };
+            if (close < open) return { label: 'Red', score: 1, cssClass: 'badge-red' };
+            return { label: 'Doji', score: 0, cssClass: 'badge-neutral' };
+        } catch (err) {
+            console.warn(`Error fetching HTF ${htfInterval} for ${symbol}:`, err);
+            return { label: 'N/A', score: 0, cssClass: 'badge-neutral' };
+        }
+    }
+
     // Evaluate a single symbol against all 3 sequential conditions
     async function evaluateSymbol(symbol, interval) {
         try {
-            // Fetch 20 candles (need current + previous 15 candles + buffer)
             const res = await fetch(`${BASE_URL}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=20`);
             if (!res.ok) return null;
 
@@ -385,15 +422,12 @@
             const isPrevGreen = prev.close > prev.open;
             const isPrevRed = prev.close < prev.open;
 
-            // Exclude exact dojis
             if ((!isCurrGreen && !isCurrRed) || (!isPrevGreen && !isPrevRed)) return null;
 
             const isOppositeColor = (isCurrGreen && isPrevRed) || (isCurrRed && isPrevGreen);
             if (!isOppositeColor) return null;
 
             // --- CONDITION 3: Engulfing-style close vs previous open ---
-            // Prev Red -> Current close > Prev open
-            // Prev Green -> Current close < Prev open
             if (isPrevRed && !(curr.close > prev.open)) return null;
             if (isPrevGreen && !(curr.close < prev.open)) return null;
 
@@ -404,11 +438,13 @@
             const prevVolChg = ((prev.volume - prevPrev.volume) / prevPrev.volume) * 100;
             const currVolGtPrev = curr.volume > prev.volume ? 1 : 0;
 
-            // Count opposite-colored candles out of the previous 15 candles
             const prev15 = candles.slice(len - 16, len - 1);
             const oppCount15 = isCurrRed
                 ? prev15.filter(c => c.close > c.open).length
                 : prev15.filter(c => c.close < c.open).length;
+
+            const htfInterval = HIGHER_TF_MAP[interval];
+            const htfPrev = await getHigherTfPrevColor(symbol, htfInterval);
 
             return {
                 symbol,
@@ -417,7 +453,11 @@
                 prevPriceChg,
                 prevVolChg,
                 currVolGtPrev,
-                oppCount15
+                oppCount15,
+                htfInterval,
+                htfPrevColorLabel: htfPrev.label,
+                htfPrevColorScore: htfPrev.score,
+                htfPrevColorClass: htfPrev.cssClass
             };
         } catch (err) {
             console.warn(`Error scanning ${symbol}:`, err);
@@ -436,13 +476,13 @@
         updateSortIcons();
 
         const interval = timeframeSelect.value;
-        resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
+        resultsBody.innerHTML = `<tr><td colspan="8" class="empty-state">Fetching top 300 active USDT perpetual symbols...</td></tr>`;
         updateProgress(0, TOP_N, 'Fetching symbol list...');
 
         try {
             const symbols = await getTop300Symbols();
             const total = symbols.length;
-            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="8" class="empty-state">Scanning in progress... Matches will appear live.</td></tr>`;
 
             // Process in batches of 10
             for (let i = 0; i < total; i += BATCH_SIZE) {
@@ -469,7 +509,6 @@
                     renderTable();
                 }
 
-                // Pause briefly between batches to protect against rate-limit spikes
                 if (scannedCount < total) {
                     await sleep(160);
                 }
@@ -477,11 +516,11 @@
 
             updateProgress(total, total, `Scan complete (${interval}) • ${matchedResults.length} match(es) found`);
             if (matchedResults.length === 0) {
-                resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">No symbols matched all conditions on the ${interval} timeframe.</td></tr>`;
+                resultsBody.innerHTML = `<tr><td colspan="8" class="empty-state">No symbols matched all conditions on the ${interval} timeframe.</td></tr>`;
             }
         } catch (error) {
             statusText.textContent = `Error: ${error.message}`;
-            resultsBody.innerHTML = `<tr><td colspan="7" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
+            resultsBody.innerHTML = `<tr><td colspan="8" class="empty-state">Failed to connect to Binance API. Check network or CORS settings.</td></tr>`;
         } finally {
             isScanning = false;
             scanBtn.disabled = false;
@@ -551,6 +590,9 @@
                     ${fmtPct(item.prevVolChg)}
                     <td>${volBadge}</td>
                     <td>${item.oppCount15} / 15</td>
+                    <td title="Previous ${item.htfInterval} candle">
+                        <span class="badge ${item.htfPrevColorClass}">${item.htfPrevColorLabel} (${item.htfInterval})</span>
+                    </td>
                 </tr>
             `;
         }).join('');
